@@ -7,9 +7,11 @@ const { createHash } = require('node:crypto');
 const nodemailer = require('nodemailer');
 
 const env = process.env;
-const basePath = env.BASE_PATH ?? '/tangebook';
-const preview = env.NODE_ENV !== 'production' && env.SITE_PREVIEW === '1';
-const publicOrigin = env.PUBLIC_ORIGIN || (env.NODE_ENV === 'production' ? 'https://nguyenviettrung.com' : '');
+const production = env.NODE_ENV === 'production';
+const productionOrigin = 'https://ebook.nguyenviettrung.com';
+const basePath = env.BASE_PATH ?? (production ? '' : '/tangebook');
+const preview = !production && env.SITE_PREVIEW === '1';
+const publicOrigin = env.PUBLIC_ORIGIN || (production ? productionOrigin : '');
 const title = 'ChatGPT – Trợ Lý Đầu Tư Chứng Khoán 24/7';
 const mailAddress = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 
@@ -46,8 +48,8 @@ const mail = driveUrl && env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && mail
   : null;
 
 const publicPath = join(__dirname, 'public');
-const canonicalOrigin = publicOrigin || 'https://nguyenviettrung.com';
-const canonicalUrl = `${canonicalOrigin}${basePath || '/'}`;
+const canonicalOrigin = publicOrigin || productionOrigin;
+const canonicalUrl = `${canonicalOrigin}${publicOrigin ? basePath : ''}/`;
 const homePage = readFileSync(join(publicPath, 'index.html'), 'utf8')
   .replaceAll('{{base}}', basePath)
   .replaceAll('{{origin}}', canonicalOrigin)
