@@ -189,6 +189,11 @@ const server = http.createServer({ requestTimeout: 30_000, headersTimeout: 12_00
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Content-Security-Policy', "default-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 
+  if (publicOrigin === productionOrigin && /^www\.ebook\.nguyenviettrung\.com(?::(?:80|443))?$/i.test(req.headers.host || '')) {
+    const target = req.url?.startsWith('/') ? req.url : '/';
+    return reply(res, 308, undefined, { Location: `${productionOrigin}${target}` });
+  }
+
   const pathname = (req.url || '/').split('?')[0];
   const route = basePath && (pathname === basePath || pathname.startsWith(`${basePath}/`))
     ? pathname.slice(basePath.length) || '/'
