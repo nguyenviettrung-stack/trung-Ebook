@@ -4,7 +4,6 @@ const http = require('node:http');
 const { readFileSync, readdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { createHash } = require('node:crypto');
-const nodemailer = require('nodemailer');
 
 const env = process.env;
 const production = env.NODE_ENV === 'production';
@@ -33,7 +32,7 @@ const zaloUrl = destination(env.ZALO_GROUP_URL, 'zalo.me', /^\/g\/[^/]+\/?$/);
 const mailFrom = env.MAIL_FROM || env.SMTP_USER;
 const smtpPort = Number(env.SMTP_PORT || 465);
 const mail = driveUrl && env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && mailAddress.test(mailFrom || '')
-  ? nodemailer.createTransport({
+  ? require('nodemailer').createTransport({
       host: env.SMTP_HOST,
       port: smtpPort,
       secure: smtpPort === 465,
