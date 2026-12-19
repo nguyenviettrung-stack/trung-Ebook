@@ -1,39 +1,21 @@
 'use strict';
 
-const { base, emailReady, zaloReady, preview } = document.body.dataset;
+const { base, zaloReady, preview } = document.body.dataset;
 const ebookDialog = document.querySelector('#ebook-dialog');
 const pageDialog = document.querySelector('#page-dialog');
-const emailOption = document.querySelector('#email-option');
-const zaloOption = document.querySelector('#zalo-option');
-const emailPanel = document.querySelector('#email-panel');
-const zaloPanel = document.querySelector('#zalo-panel');
 const form = document.querySelector('#ebook-form');
 const formMessage = document.querySelector('#form-message');
 const submit = form.querySelector('button[type="submit"]');
+const deliveryPanel = document.querySelector('#delivery-panel');
 const zaloLink = document.querySelector('#zalo-link');
-
-form.hidden = emailReady !== 'true';
-document.querySelector('#email-unavailable').hidden = emailReady === 'true';
+let registrationId = crypto.randomUUID();
 zaloLink.hidden = zaloReady !== 'true';
-if (zaloReady !== 'true') document.querySelector('#zalo-copy').textContent = 'Nhóm Zalo đang được chuẩn bị.';
-
-function chooseChannel(email) {
-  emailOption.setAttribute('aria-pressed', String(email));
-  zaloOption.setAttribute('aria-pressed', String(!email));
-  emailPanel.hidden = !email;
-  zaloPanel.hidden = email;
-}
-
-emailOption.addEventListener('click', () => chooseChannel(true));
-zaloOption.addEventListener('click', () => chooseChannel(false));
 
 for (const launcher of document.querySelectorAll('[data-open-ebook]')) {
   launcher.addEventListener('click', event => {
     event.preventDefault();
-    const useEmail = emailReady === 'true' || zaloReady !== 'true';
-    chooseChannel(useEmail);
     ebookDialog.showModal();
-    (useEmail ? emailOption : zaloOption).focus();
+    (form.hidden ? formMessage : form.querySelector('#name')).focus();
   });
 }
 
@@ -71,31 +53,35 @@ form.addEventListener('submit', async event => {
   submit.textContent = 'Đang gửi…';
   formMessage.hidden = true;
   try {
-    const response = await fetch(`${base}/api/ebook`, {
+    const response = await fetch(`${base}/api/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        id: registrationId,
         name: fields.get('name'),
+        phone: fields.get('phone'),
         email: fields.get('email'),
         website: fields.get('website'),
         consent: fields.has('consent'),
       }),
     });
     const result = await response.json();
-    if (!response.ok || (!result.sent && !result.preview)) {
-      showMessage(result.message || 'Chưa gửi được email. Bạn vui lòng thử lại.', true);
+    if (!response.ok || (!result.saved && !result.preview)) {
+      showMessage(result.message || 'Chưa lưu được đăng ký. Bạn vui lòng thử lại.', true);
       return;
     }
     showMessage(result.preview
-      ? 'Biểu mẫu đã hoạt động trong chế độ xem thử. Chưa có email nào được gửi.'
-      : 'Đã gửi đường dẫn tải ebook. Hãy kiểm tra hộp thư đến và mục Thư rác.', false);
+      ? 'Đăng ký thành công ở chế độ xem thử.'
+      : result.sent ? 'Đăng ký thành công! Hãy kiểm tra email để nhận ebook.' : 'Đăng ký thành công! Bạn có thể nhận ebook qua nhóm Zalo.', false);
     form.reset();
-    if (ebookDialog.open && !emailPanel.hidden) formMessage.focus();
+    form.hidden = true;
+    deliveryPanel.hidden = zaloReady !== 'true';
+    if (ebookDialog.open) formMessage.focus();
   } catch {
     showMessage('Chưa kết nối được với máy chủ. Bạn vui lòng thử lại.', true);
   } finally {
     submit.disabled = false;
-    submit.textContent = 'Gửi ebook cho tôi ↗';
+    submit.textContent = 'NHẬN EBOOK NGAY →';
   }
 });
 

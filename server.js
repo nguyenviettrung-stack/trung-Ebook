@@ -46,6 +46,9 @@ const mail = driveUrl && env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && mail
     })
   : null;
 
+const sheetsUrl = destination(env.LEADS_WEBHOOK_URL, 'script.google.com', /^\/macros\/s\/[^/]+\/exec$/);
+const sheetsToken = env.LEADS_WEBHOOK_TOKEN;
+
 const publicPath = join(__dirname, 'public');
 const canonicalOrigin = publicOrigin || productionOrigin;
 const canonicalUrl = `${canonicalOrigin}${publicOrigin ? basePath : ''}/`;
@@ -151,14 +154,18 @@ async function sendEbook(req, res) {
   }
   if (preview) return json(res, 200, { preview: true });
 
+  return deliveryReply(res, await deliverEmail(name, email));
+}
+
+async function deliverEmail(name, email) {
   const key = createHash('sha256').update(email.toLowerCase()).digest('hex');
   const existing = deliveries.get(key);
   if (existing?.expires > Date.now()) {
     const delivered = await existing.result;
-    return deliveryReply(res, delivered);
+    return delivered;
   }
   if (limitReached(`mail:${key}`, 3)) {
-    return json(res, 429, { message: 'Bạn đã gửi nhiều yêu cầu cho địa chỉ này. Vui lòng thử lại sau.' }, { 'Retry-After': '900' });
+    return false;
   }
 
   const result = mail.sendMail({
@@ -175,7 +182,49 @@ async function sendEbook(req, res) {
   deliveries.set(key, entry);
   const delivered = await result;
   if (!delivered && deliveries.get(key) === entry) deliveries.delete(key);
-  return deliveryReply(res, delivered);
+  return delivered;
+}
+
+async function register(req, res) {
+  const { origin, host } = req.headers;
+  const expectedOrigin = publicOrigin || `http://${host}`;
+  if (req.headers['sec-fetch-site'] === 'cross-site' || (origin && origin !== expectedOrigin)) {
+    return json(res, 403, { message: 'Vui lòng đăng ký từ trang nhận ebook.' });
+  }
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    return json(res, 415, { message: 'Dữ liệu gửi lên chưa đúng định dạng.' });
+  }
+  const ip = (env.TRUST_PROXY === '1' && req.headers['x-forwarded-for']?.split(',').at(-1)?.trim()) || req.socket.remoteAddress;
+  if (limitReached(`registration:${ip}`, 12)) {
+    return json(res, 429, { message: 'Bạn đã gửi nhiều yêu cầu. Vui lòng thử lại sau 15 phút.' }, { 'Retry-After': '900' });
+  }
+  let fields;
+  try { fields = await readJson(req); } catch {
+    return json(res, 400, { message: 'Dữ liệu gửi lên chưa hợp lệ.' });
+  }
+  const name = typeof fields.name === 'string' ? fields.name.trim().replace(/\s+/g, ' ') : '';
+  const phone = typeof fields.phone === 'string' ? fields.phone.trim().replace(/[\s().-]/g, '') : '';
+  const email = typeof fields.email === 'string' ? fields.email.trim() : '';
+  const id = fields.id;
+  if (fields.website || fields.consent !== true || !name || name.length > 70 || !/^(?:\+?84|0)[0-9]{9,10}$/.test(phone) || (email && !mailAddress.test(email)) || email.length > 254 || typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+    return json(res, 422, { message: 'Vui lòng kiểm tra họ tên, số điện thoại, email và đồng ý nhận ebook.' });
+  }
+  if (preview) return json(res, 200, { preview: true });
+  if (!sheetsUrl || !sheetsToken) return json(res, 503, { message: 'Biểu mẫu đang được chuẩn bị. Vui lòng quay lại sau.' });
+  try {
+    const response = await fetch(sheetsUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: sheetsToken, id, name, phone, email }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json();
+    if (!response.ok || result.saved !== true) throw new Error('Google Sheets rejected registration');
+  } catch (error) {
+    console.error('Registration storage failed:', error.name);
+    return json(res, 502, { message: 'Chưa lưu được thông tin. Bạn vui lòng thử lại.' });
+  }
+  const sent = Boolean(email && mail && await deliverEmail(name, email));
+  return json(res, 200, { saved: true, sent });
 }
 
 function deliveryReply(res, delivered) {
@@ -199,6 +248,7 @@ const server = http.createServer({ requestTimeout: 30_000, headersTimeout: 12_00
     ? pathname.slice(basePath.length) || '/'
     : pathname;
   try {
+    if (req.method === 'POST' && route === '/api/register') return await register(req, res);
     if (req.method === 'POST' && route === '/api/ebook') return await sendEbook(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Method Not Allowed');
     const head = req.method === 'HEAD';

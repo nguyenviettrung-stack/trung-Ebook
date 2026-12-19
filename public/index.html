@@ -17,8 +17,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="{{base}}/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{{base}}/fonts.css">
-  <link rel="stylesheet" href="{{base}}/site.css">
-  <script src="{{base}}/site.js" defer></script>
+  <link rel="stylesheet" href="{{base}}/site.css?v=2">
+  <script src="{{base}}/site.js?v=2" defer></script>
 </head>
 <body data-base="{{base}}" data-email-ready="{{emailReady}}" data-zalo-ready="{{zaloReady}}" data-preview="{{preview}}">
   <a class="skip-link" href="#noi-dung-chinh">Đến nội dung chính</a>
@@ -137,29 +137,20 @@
 
   <dialog id="ebook-dialog" class="ebook-dialog" aria-labelledby="form-title">
     <button class="icon-close" type="button" data-close aria-label="Đóng biểu mẫu">×</button>
-    <p class="eyebrow section-label"><span></span> Quà tặng từ Nguyễn Việt Trung</p>
-    <h2 id="form-title">Nhận ebook miễn phí</h2>
-    <p class="dialog-intro">Chọn cách bạn muốn nhận tài liệu.</p>
-    <div class="channel-picker" aria-label="Cách nhận ebook">
-      <button type="button" id="email-option" aria-pressed="true" aria-controls="email-panel">Qua email</button>
-      <button type="button" id="zalo-option" aria-pressed="false" aria-controls="zalo-panel">Qua nhóm Zalo</button>
-    </div>
-    <div id="email-panel" aria-labelledby="email-option">
-      <p class="channel-note" id="email-unavailable" hidden>Kênh email đang được chuẩn bị.</p>
-      <form id="ebook-form" method="post">
-        <label for="name">Họ và tên <span>(không bắt buộc)</span></label>
-        <input id="name" name="name" autocomplete="name" maxlength="70" placeholder="Nguyễn Văn An">
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="ban@example.com">
-        <div class="trap" hidden><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
-        <label class="consent"><input name="consent" type="checkbox" required><span>Tôi đồng ý dùng địa chỉ email trên để nhận đường dẫn tải ebook từ Nguyễn Việt Trung và VINQGROUP.</span></label>
-        <button class="button button-gold dialog-submit" type="submit">Gửi ebook cho tôi <span aria-hidden="true">↗</span></button>
-      </form>
-      <p class="form-message" id="form-message" role="status" tabindex="-1" hidden></p>
-    </div>
-    <div id="zalo-panel" aria-labelledby="zalo-option" hidden>
-      <p class="channel-note" id="zalo-copy">Vào nhóm Zalo để nhận đường dẫn tải ebook.</p>
-      <a class="button button-gold dialog-submit" id="zalo-link" href="{{base}}/nhom-zalo" target="_blank" rel="noopener">Mở nhóm Zalo <span aria-hidden="true">↗</span></a>
+    <p class="registration-kicker">Quà tặng từ Nguyễn Việt Trung</p>
+    <h2 id="form-title">Nhận ebook miễn phí<br>ChatGPT – Trợ lý đầu tư chứng khoán 24/7</h2>
+    <p class="dialog-intro">Điền thông tin bên dưới để nhận ebook miễn phí.<br>Chỉ mất chưa đến 1 phút.</p>
+    <form id="ebook-form" method="post">
+      <input id="name" name="name" aria-label="Họ tên đầy đủ" autocomplete="name" maxlength="70" required placeholder="Họ tên đầy đủ*">
+      <input id="phone" name="phone" aria-label="Số điện thoại" type="tel" autocomplete="tel" maxlength="24" required placeholder="Số điện thoại chính xác*">
+      <input id="email" name="email" aria-label="Email (nếu có)" type="email" autocomplete="email" maxlength="254" placeholder="Email thường dùng (nếu có)">
+      <div class="trap" hidden><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <label class="consent"><input name="consent" type="checkbox" required><span>Tôi đồng ý để Nguyễn Việt Trung và VINQGROUP lưu thông tin đăng ký và liên hệ gửi ebook.</span></label>
+      <button class="button button-gold dialog-submit" type="submit">NHẬN EBOOK NGAY <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="form-message" id="form-message" role="status" tabindex="-1" hidden></p>
+    <div id="delivery-panel" hidden>
+      <a class="button button-gold dialog-submit" id="zalo-link" href="{{base}}/nhom-zalo" target="_blank" rel="noopener">Vào nhóm Zalo nhận ebook <span aria-hidden="true">→</span></a>
       <p class="form-message" id="zalo-message" role="status" hidden></p>
     </div>
   </dialog>
