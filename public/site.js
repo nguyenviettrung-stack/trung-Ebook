@@ -72,7 +72,7 @@ form.addEventListener('submit', async event => {
     }
     showMessage(result.preview
       ? 'Đăng ký thành công ở chế độ xem thử.'
-      : result.sent ? 'Đăng ký thành công! Hãy kiểm tra email để nhận ebook.' : 'Đăng ký thành công! Bạn có thể nhận ebook qua nhóm Zalo.', false);
+      : result.sent ? 'Đăng ký thành công! Hãy kiểm tra email để nhận ebook.' : fields.get('email') ? 'Đăng ký thành công! Email chưa gửi được. Bạn có thể nhận ebook qua nhóm Zalo.' : 'Đăng ký thành công! Bạn có thể nhận ebook qua nhóm Zalo.', false);
     form.reset();
     form.hidden = true;
     deliveryPanel.hidden = zaloReady !== 'true';

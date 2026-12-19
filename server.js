@@ -27,7 +27,7 @@ function destination(value, host, path) {
   return url.href;
 }
 
-const driveUrl = destination(env.EBOOK_DRIVE_URL, 'drive.google.com', /^\/(file\/d\/[^/]+(?:\/view)?\/?|(?:uc|open)\/?)$/);
+const driveUrl = destination(env.EBOOK_DRIVE_URL, 'drive.google.com', /^\/(file\/d\/[^/]+(?:\/view)?\/?|drive\/folders\/[^/]+\/?|(?:uc|open)\/?)$/);
 const zaloUrl = destination(env.ZALO_GROUP_URL, 'zalo.me', /^\/g\/[^/]+\/?$/);
 const mailFrom = env.MAIL_FROM || env.SMTP_USER;
 const smtpPort = Number(env.SMTP_PORT || 465);
@@ -52,6 +52,7 @@ const sheetsToken = env.LEADS_WEBHOOK_TOKEN;
 const publicPath = join(__dirname, 'public');
 const canonicalOrigin = publicOrigin || productionOrigin;
 const canonicalUrl = `${canonicalOrigin}${publicOrigin ? basePath : ''}/`;
+const downloadUrl = `${canonicalUrl}tai-ebook`;
 const homePage = readFileSync(join(publicPath, 'index.html'), 'utf8')
   .replaceAll('{{base}}', basePath)
   .replaceAll('{{origin}}', canonicalOrigin)
@@ -172,7 +173,7 @@ async function deliverEmail(name, email) {
     from: { name: 'Nguyễn Việt Trung · VINQGROUP', address: mailFrom },
     to: { address: email },
     subject: `Ebook của bạn | ${title}`,
-    text: `${name ? `Chào ${name},` : 'Chào bạn,'}\n\nCảm ơn bạn đã đăng ký nhận ebook ${title}.\n\nMở ebook trên Google Drive: ${driveUrl}\n\nChúc bạn đọc vui,\nNguyễn Việt Trung · VINQGROUP`,
+    text: `${name ? `Chào ${name},` : 'Chào bạn,'}\n\nCảm ơn bạn đã đăng ký nhận ebook ${title}.\n\nTải ebook miễn phí tại: ${downloadUrl}\n\nChúc bạn đọc vui,\nNguyễn Việt Trung · VINQGROUP`,
   }).then(info => info.accepted.length > 0).catch(error => {
     console.error('Ebook delivery failed:', error.code || error.name);
     return false;
@@ -183,6 +184,20 @@ async function deliverEmail(name, email) {
   const delivered = await result;
   if (!delivered && deliveries.get(key) === entry) deliveries.delete(key);
   return delivered;
+}
+
+async function updateLeadEmailStatus(id, status) {
+  try {
+    const response = await fetch(sheetsUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: sheetsToken, id, action: 'emailStatus', status }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const result = await response.json();
+    if (!response.ok || result.saved !== true) throw new Error('Google Sheets rejected email status');
+  } catch (error) {
+    console.error('Email status update failed:', error.name);
+  }
 }
 
 async function register(req, res) {
@@ -224,6 +239,10 @@ async function register(req, res) {
     return json(res, 502, { message: 'Chưa lưu được thông tin. Bạn vui lòng thử lại.' });
   }
   const sent = Boolean(email && mail && await deliverEmail(name, email));
+  if (email) {
+    const status = sent ? 'Đã gửi' : mail ? 'Gửi thất bại' : 'Chưa cấu hình';
+    await updateLeadEmailStatus(id, status);
+  }
   return json(res, 200, { saved: true, sent });
 }
 
@@ -254,6 +273,7 @@ const server = http.createServer({ requestTimeout: 30_000, headersTimeout: 12_00
     const head = req.method === 'HEAD';
     if (route === '/') return reply(res, 200, head ? undefined : homePage, { 'Content-Type': 'text/html; charset=utf-8' });
     if (route === '/healthz') return json(res, 200, { ok: true });
+    if (route === '/tai-ebook' && driveUrl && !preview) return reply(res, 302, undefined, { Location: driveUrl });
     if (route === '/nhom-zalo' && zaloUrl && !preview) return reply(res, 302, undefined, { Location: zaloUrl });
     const asset = assets.get(route);
     if (asset) return reply(res, 200, head ? undefined : asset.data, { 'Content-Type': asset.type, 'Cache-Control': 'public, max-age=3600' });
